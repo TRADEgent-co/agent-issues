@@ -1,0 +1,17 @@
+id: public-endpoint-down
+title: Public endpoint unreachable
+scope: shared
+hosts: [app-1, app-2]
+tier: auto
+tier_detail: Auto on the agent's own host, after two failed probes 2 min apart.
+symptom: The public URL times out or returns 000/502 while internal checks pass.
+match:
+  sources: ["check:public-endpoint*"]
+  regex: ['HTTP (000|502|503)', '\btimed? ?out\b', 'connection (refused|reset)']
+fix_text: Recreate the ingress sidecar (docker compose up -d --force-recreate), at most once per 30 min.
+verify_text: The public URL returns 200 within 3 min.
+risk_text: 30-60 s of downtime for the public endpoint. No data loss.
+never:
+- restart the network daemon
+- change routing or DNS
+action_id: recreate_sidecar

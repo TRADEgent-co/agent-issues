@@ -1,0 +1,17 @@
+# Example entry. It shows a client-facing fix that always needs approval.
+id: stale-signature-link
+title: Signature link expired before it was signed
+scope: shared
+hosts: [app-1, app-2]
+tier: approval
+tier_detail: Approval. Re-sending a document is client-facing.
+symptom: A document sent for e-signature returns 410 or "link expired" and the document is still unsigned.
+match:
+  sources: ["check:signature-link*"]
+  regex: ['\b410\b', 'link (has )?expired']
+fix_text: Regenerate the signing link and send it again with a short note. Confirm the document version first.
+verify_text: The new link opens and the document shows as sent.
+risk_text: Re-sending the wrong version, or re-sending a document the client already declined.
+never:
+- send anything to a client without approval
+action_id: null

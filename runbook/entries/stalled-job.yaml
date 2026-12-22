@@ -1,0 +1,19 @@
+# Runbook entry: data, not code. action_id must name an action in issues/actions.py; this file cannot add one.
+id: stalled-job
+title: Scheduled job failed or stalled
+scope: shared
+hosts: [app-1, app-2]
+tier: auto
+tier_detail: Auto on the agent's own host, for jobs on the retry list. Anything else is a proposal.
+symptom: A scheduled job exits non-zero or times out on an upstream call. The next run usually succeeds.
+match:
+  sources: ["job:*"]
+  regex: ['\btimed? ?out\b', 'TimeoutError', '\bHTTP (429|5\d\d)\b', 'exit (code|status) [1-9]']
+thresholds:
+  consecutive_failures: 3
+fix_text: Re-run the job once, 60 s after pickup. If the re-run fails, or it fails 3 times in a row, escalate.
+verify_text: The job's last run result is success.
+risk_text: Re-running a job that is not idempotent duplicates its output. Only idempotent jobs are on the retry list.
+never:
+- re-run a job that is not on the retry list
+action_id: retry_job

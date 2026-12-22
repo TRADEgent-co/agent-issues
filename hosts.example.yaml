@@ -1,0 +1,6 @@
+# Copy to hosts.yaml. Store only the SHA-256 of each host's report key, never the key itself:
+#   python3 -c "from issues.hosts import key_hash; print(key_hash('the-key'))"
+hosts:
+  app-1:
+    sandboxes: [/srv/app]
+    key_sha256: "replace-with-sha256-of-the-key"

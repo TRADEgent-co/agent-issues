@@ -1,0 +1,15 @@
+id: expired-token
+title: Expired or revoked credential
+scope: shared
+hosts: [app-1, app-2]
+tier: never
+tier_detail: Detection Auto. Every credential change is a human step.
+symptom: An integration returns invalid_grant, token expired or 401 on a call that used to work.
+match:
+  regex: ['invalid_grant', 'token (has )?expired', '\b401\b.*unauthori[sz]ed']
+fix_text: A human re-authorizes the integration from a browser. The agent prepares the steps; it never creates or writes a secret.
+verify_text: The credential's canary call (refresh plus one read) passes.
+risk_text: Asking someone to change access for the wrong cause wastes their time.
+never:
+- create, write, rotate or print any secret
+action_id: null

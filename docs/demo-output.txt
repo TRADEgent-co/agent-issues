@@ -1,0 +1,135 @@
+SIMULATED DEMO: fake clock, in-memory database, no commands are executed.
+Runbook: 6 entries loaded (expired-token, missing-output, monitor-false-positive, public-endpoint-down, stale-signature-link, stalled-job)
+
+1. Auto-fix: a job fails, the agent retries it once, verify passes
+------------------------------------------------------------------
+Mon 09:00 UTC  report -> incident #1 matched stalled-job, state auto_fix (retry due in 60 s)
+  | AUTO-FIX · app-1 · retry_job · #1
+  | Ran: systemctl start nightly-export.service
+  | Why: the job is on the retry list
+  | Verify: OK: Result=success
+Mon 09:06 UTC  next check passes -> incident #1 resolved
+
+2. Refused: the same job fails again 10 minutes later; the rate limit refuses a second retry
+--------------------------------------------------------------------------------------------
+Mon 09:10 UTC  report -> incident #2 matched stalled-job, retry scheduled
+  | ESCALATION #2 · stalled-job · Auto
+  | HOST app-1 · AGENT billing-agent · Source: job:nightly-export.service
+  | What broke: nightly-export failed. Exact error: upstream call timed out after 30 s (exit code 1)
+  | Seen: 1 failure(s) in a row; last healthy 2030-01-07T09:06:00Z.
+  | Why escalated: auto-fix refused: rate limit: job:nightly-export.service already had an action at 2030-01-07T09:01:00Z (1 per 30 min)
+  | Proposed fix: Re-run the job once, 60 s after pickup. If the re-run fails, or it fails 3 times in a row, escalate. [tier: Auto]
+  | Never: re-run a job that is not on the retry list
+  | Risk if wrong: Re-running a job that is not idempotent duplicates its output. Only idempotent jobs are on the retry list.
+  | Reply: APPROVE / DENY / HOLD (expires Mon 21:11 UTC, then HOLD)
+  [APPROVE | DENY | HOLD]
+  [handoff #2] 29 lines stored, ready to paste into a coding agent
+Mon 09:16 UTC  next scheduled run passes on its own -> incident #2 resolved
+  [edit] #2 now reads: Closed Mon 09:16 UTC. Recovered. No decision needed.
+
+3. Approval: output missing twice in a row; nobody answers; HOLD; reminder; a human approves
+--------------------------------------------------------------------------------------------
+Mon 09:17 UTC  1st report -> incident #3 watching (this entry needs 2 in a row)
+Mon 09:32 UTC  2nd report -> threshold met: approval request sent
+  | ESCALATION #3 · missing-output · Approval
+  | HOST app-1 · AGENT billing-agent · Source: check:missing-output:weekly-report
+  | What broke: weekly-report wrote no file today. Exact error: no /srv/app/out/weekly-2030-01-07.csv
+  | Seen: 2 failure(s) in a row; last healthy unknown.
+  | Proposed fix: Find why the job did not run (timer stopped, schedule line removed, script missing) and propose the fix. [tier: Approval]
+  | Never: run the job by hand to make the check pass
+  | Risk if wrong: Running the job by hand hides why the scheduler skipped it.
+  | Reply: APPROVE / DENY / HOLD (expires Mon 21:32 UTC, then HOLD)
+  [APPROVE | DENY | HOLD]
+  [handoff #3] 25 lines stored, ready to paste into a coding agent
+Mon 21:32 UTC  12 h pass with no answer
+  [edit] #3 now reads: Decision: HOLD (expired, recorded as HOLD, Mon 21:32 UTC). Buttons still work: APPROVE / DENY, or HOLD to snooze. Reminder every 72 h until decided or recovered.  [APPROVE | DENY | HOLD]
+Thu 21:32 UTC  72 h on HOLD: the item is sent again
+  | HOLD REMINDER #3 · missing-output · Approval
+  | HOST app-1 · Source: check:missing-output:weekly-report
+  | On HOLD since Mon 21:32 UTC (expired unanswered). Opened Mon 09:17 UTC. Still failing: 2 report(s) in a row.
+  | What broke: weekly-report wrote no file today
+  | Buttons work: APPROVE / DENY, or HOLD to snooze another 72 h. Untouched, the next reminder comes in 72 h.
+  [APPROVE | DENY | HOLD]
+Thu 21:32 UTC  operator presses APPROVE -> APPROVE recorded. Nothing runs.
+  [edit] #3 now reads: Decision: APPROVE (by operator, Thu 21:32 UTC). A decision runs nothing: a human runs the fix from the handoff.
+
+4. Never tier: an expired token; no action is allowed, so it goes to a human with a handoff
+-------------------------------------------------------------------------------------------
+Thu 21:42 UTC  report -> incident #4 matched expired-token (tier never), state open
+  | ESCALATION #4 · expired-token · Never
+  | HOST app-1 · AGENT billing-agent · Source: check:credential:invoice-api
+  | What broke: invoice-api token refresh failed. Exact error: POST /oauth/token -> 400 {"error": "invalid_grant"}
+  | Seen: 1 failure(s) in a row; last healthy unknown.
+  | Proposed fix: A human re-authorizes the integration from a browser. The agent prepares the steps; it never creates or writes a secret. [tier: Never]
+  | Never: create, write, rotate or print any secret
+  | Risk if wrong: Asking someone to change access for the wrong cause wastes their time.
+  | Reply: APPROVE / DENY / HOLD (expires Fri 09:42 UTC, then HOLD)
+  [APPROVE | DENY | HOLD]
+  | HANDOFF · incident #4 · host app-1
+  | ERROR REPORT
+  |   report_id: r-0007
+  |   host: app-1
+  |   sandbox: /srv/app
+  |   agent: billing-agent
+  |   source: check:credential:invoice-api
+  |   error_class: unknown
+  |   status: failing
+  |   symptom: invoice-api token refresh failed
+  |   raw: POST /oauth/token -> 400 {"error": "invalid_grant"}
+  |   consecutive_failures: 1
+  | RUNBOOK ENTRY: expired-token Expired or revoked credential (tier Never)
+  |   Fix: A human re-authorizes the integration from a browser. The agent prepares the steps; it never creates or writes a secret.
+  |   Verify: The credential's canary call (refresh plus one read) passes.
+  |   Never: create, write, rotate or print any secret
+  | HARD RULES
+  | - Never write, create, rotate or print a secret. Redact any you see.
+  | - Never act on a host other than the one this agent runs on.
+  | - Never restart the agent runtime because a monitor said so. Check the real signal first.
+  | - Never pattern-kill processes. Never run a script to check its syntax.
+  | - Never message a client, and never change client-facing output.
+  | - At most 1 auto-fix per target per 30 min. A second failure inside that window escalates.
+  | INSTRUCTION
+  | Diagnose read-only. Propose the fix and its tier (Auto / Approval / Never). Wait for my go. After the fix, if this issue had no runbook entry, draft one: symptom, match, fix, verify, tier, hosts.
+
+5. Unknown: a failure no runbook entry matches is escalated with a handoff
+--------------------------------------------------------------------------
+Thu 21:52 UTC  report -> incident #5 unmatched, state open
+  | UNMATCHED #5 · no runbook entry
+  | HOST app-1 · AGENT billing-agent · Source: check:queue-depth:inbound
+  | Raw error: queue inbound depth=4120 oldest=37m
+  | Also failing on this host: check:missing-output:weekly-report (missing-output), check:credential:invoice-api (expired-token)
+  | Proposed fix: none (no runbook entry). Use the handoff.
+  | Reply: APPROVE / DENY / HOLD (expires Fri 09:52 UTC, then HOLD)
+  [APPROVE | DENY | HOLD]
+  | HANDOFF · incident #5 · host app-1
+  | ERROR REPORT
+  |   report_id: r-0008
+  |   host: app-1
+  |   sandbox: /srv/app
+  |   agent: billing-agent
+  |   source: check:queue-depth:inbound
+  |   error_class: unknown
+  |   status: failing
+  |   symptom: inbound queue depth 4120, normal is under 50
+  |   raw: queue inbound depth=4120 oldest=37m
+  |   consecutive_failures: 1
+  | RUNBOOK ENTRY: none
+  | HARD RULES
+  | - Never write, create, rotate or print a secret. Redact any you see.
+  | - Never act on a host other than the one this agent runs on.
+  | - Never restart the agent runtime because a monitor said so. Check the real signal first.
+  | - Never pattern-kill processes. Never run a script to check its syntax.
+  | - Never message a client, and never change client-facing output.
+  | - At most 1 auto-fix per target per 30 min. A second failure inside that window escalates.
+  | INSTRUCTION
+  | Diagnose read-only. Propose the fix and its tier (Auto / Approval / Never). Wait for my go. After the fix, if this issue had no runbook entry, draft one: symptom, match, fix, verify, tier, hosts.
+
+Summary
+-------
+  #1  stalled-job      tier auto      state resolved  decision -
+  #2  stalled-job      tier auto      state resolved  decision -
+  #3  missing-output   tier approval  state open      decision APPROVE
+  #4  expired-token    tier never     state open      decision -
+  #5  unmatched        tier -         state open      decision -
+  actions run: 1 · refused: 1 · escalations: 4 · hold reminders: 1 · decisions recorded: 1
+  commands the stub received (none were executed): systemctl start nightly-export.service; systemctl show nightly-export.service -p Result

@@ -1,0 +1,17 @@
+id: missing-output
+title: Expected output did not appear
+scope: shared
+hosts: [app-1, app-2]
+tier: approval
+tier_detail: Detection Auto. Every fix needs a human's approval.
+symptom: A job that should have written a dated output file or log marker did not. It did not fail; it did not run.
+match:
+  sources: ["check:missing-output*"]
+thresholds:
+  consecutive_failures: 2
+fix_text: Find why the job did not run (timer stopped, schedule line removed, script missing) and propose the fix.
+verify_text: The next scheduled run writes its output and the check passes twice in a row.
+risk_text: Running the job by hand hides why the scheduler skipped it.
+never:
+- run the job by hand to make the check pass
+action_id: null

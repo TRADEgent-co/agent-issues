@@ -1,0 +1,7 @@
+state/
+*.sqlite
+*.sqlite-*
+hosts.yaml
+.env
+__pycache__/
+*.pyc

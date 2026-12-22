@@ -1,0 +1,17 @@
+id: monitor-false-positive
+title: Monitor fires while the service is fine
+scope: shared
+hosts: [app-1, app-2]
+tier: auto
+tier_detail: The check is Auto. Changing a check's logic needs approval.
+symptom: A status flag reads false during a reconnect, or a check reads the wrong signal.
+match:
+  regex: ['status flapped', 'reconnecting']
+thresholds:
+  consecutive_failures: 2
+fix_text: Check the real signal before acting. If the check is wrong, propose a change to the check.
+verify_text: The real signal is healthy, or the failure is confirmed real and filed under the right entry.
+risk_text: Acting on a false alarm interrupts a working agent.
+never:
+- restart anything because a monitor said so
+action_id: null
