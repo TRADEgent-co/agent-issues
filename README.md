@@ -156,6 +156,8 @@ The private system ran for about six weeks before the hold fix below. In that ti
 
 One held item was still failing every day, almost three weeks later, and appeared only as a line in a daily digest. That is the same failure this system exists to catch.
 
+When a person finally looked, the jobs were fine and the rule was out of date. An unanswered alert can hide a bad rule as easily as a real failure.
+
 **The fix and its status.** Items on HOLD are now sent again every 72 hours with working buttons, and HOLD is no longer final: APPROVE or DENY still work, and HOLD again restarts the clock. This repository includes the fix and its tests. In production:
 
 - On its first run it re-sent 1 held item. That is the only real item it has re-raised so far.
